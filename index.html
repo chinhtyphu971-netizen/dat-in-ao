@@ -895,7 +895,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 30/11 · màu lấy đúng theo bảng giá sỉ · 📊 Thống kê riêng theo nick · 🧾 Lên hoá đơn</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 30/11 · màu theo bảng giá sỉ, tự ẩn mục rác "3 màu" · 📊 Thống kê riêng theo nick · 🧾 Lên hoá đơn</div>
     </div>
   </aside>
 
@@ -3302,7 +3302,10 @@
     return out;
   }
   function sizesOf(p) { return p ? parseSizes(p.sizeNote) : []; }
-  function baseColorsOf(p) { return (p.colors && p.colors.length) ? p.colors : DEFAULT_COLORS; }
+  function baseColorsOf(p) {
+    var cs = (p.colors || []).filter(function (c) { return !/^\s*\d+\s*mầu?\s*$|^\s*\d+\s*màu\s*$/i.test(String(c)) && String(c).indexOf(' - ') === -1; });   // bỏ mục rác như "3 màu", "Đen - be sữa - nâu"
+    return cs.length ? cs : (p.colors && p.colors.length ? p.colors : DEFAULT_COLORS);
+  }
   // Các "ô số lượng" hợp lệ của mẫu: màu thuần (đơn cũ chưa có size vẫn tính) + màu · size nếu mẫu có size
   function colorsOf(p) {
     var base = baseColorsOf(p), sz = sizesOf(p);
