@@ -808,6 +808,21 @@
     padding: 8px 12px; margin-bottom: 12px; display: flex; align-items: center;
     justify-content: space-between; font-size: 13px; color: #7a5200;
   }
+
+.sm-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sm-head h2{margin:0}
+.sm-ranges{display:flex;gap:6px;flex-wrap:wrap}
+.sm-ranges button{border:1.5px solid var(--line,#ddd);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.sm-ranges button.on{background:var(--stitch,#c0392b);color:#fff;border-color:var(--stitch,#c0392b)}
+.sm-who{font-size:13px;color:var(--ink-soft);margin-bottom:10px}
+.sm-who button{margin-left:8px;border:1px solid var(--line,#ddd);background:#fff;border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer}
+.sm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px}
+.sm-card{border:1px solid var(--line,#e5e5e5);border-radius:12px;padding:10px 12px;background:#fff}
+.sm-card b{display:block;font-size:22px;line-height:1.2}
+.sm-card span{font-size:12px;color:var(--ink-soft)}
+.sm-card.hl b{color:var(--stitch,#c0392b)}
+.sm-sub{font-size:12.5px;color:var(--ink-soft);margin-bottom:8px}
+.st-view-btn{border:1px solid var(--line,#ddd);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -880,7 +895,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 11/11 13:03 · có 🧾 Lên hoá đơn · mã D lên đầu · mã A mới lên trước · đơn tối thiểu</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 30/11 · sửa lấy đủ màu từ bảng giá · 📊 Thống kê riêng theo nick · 🧾 Lên hoá đơn</div>
     </div>
   </aside>
 
@@ -960,7 +975,19 @@
 
     <!-- TAB MỚI: DỮ LIỆU THỐNG KÊ (DÀNH CHO QUẢN LÝ) -->
     <section class="view" id="view-stats">
-      <div class="manage-form">
+      <div class="manage-form" id="statsMine">
+        <div class="sm-head">
+          <h2 id="smTitle">📊 Thống kê của tôi</h2>
+          <div class="sm-ranges" id="smRanges">
+            <button data-r="today">Hôm nay</button><button data-r="7">7 ngày</button><button data-r="30">30 ngày</button><button data-r="all">Tất cả</button>
+          </div>
+        </div>
+        <div class="sm-who" id="smWho"></div>
+        <div class="sm-grid" id="smGrid"></div>
+        <div class="sm-sub" id="smSub"></div>
+        <div class="scroll-x" id="smListWrap"></div>
+      </div>
+      <div class="manage-form" id="statsTeamBox">
         <h2>📊 Thống kê khách vào link &amp; đơn đã gửi</h2>
         <p class="img-hint" style="margin-top:-6px;margin-bottom:14px;">Thống kê chi tiết số lượt khách đã bấm xem link và số lượng khách thực tế đã chốt gửi đơn in.</p>
         <div class="scroll-x">
@@ -973,17 +1000,18 @@
                 <th style="text-align:center;color:var(--stitch);">Khách đã gửi đơn</th>
                 <th style="text-align:center;">Tỷ lệ gửi đơn</th>
                 <th style="text-align:center;">Lần cuối xem link</th>
+                <th style="text-align:center;">Chi tiết</th>
               </tr>
             </thead>
             <tbody id="trafficStatsBody">
-              <tr><td colspan="6" style="text-align:center;color:var(--ink-soft);">Đang tải số liệu...</td></tr>
+              <tr><td colspan="7" style="text-align:center;color:var(--ink-soft);">Đang tải số liệu...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <!-- BẢNG CHI TIẾT TẤT CẢ KHÁCH ĐÃ GỬI ĐƠN TỪ LINK -->
-      <div class="manage-form">
+      <div class="manage-form" id="statsHistBox">
         <h2>📋 Lịch sử chi tiết khách đã gửi đơn từ link</h2>
         <div class="scroll-x">
           <table class="workshop-table">
@@ -2827,8 +2855,64 @@
   }
 
   /* ------------------- PHẦN BẢNG THỐNG KÊ TRUY CẬP LINK DÀNH CHO QUẢN LÝ (BAO GỒM TẤT CẢ TÀI KHOẢN) ------------------- */
+  var statsRange = 'all';
+  var statsViewUid = null;
+  function statsRangeStart(r) {
+    if (r === 'all') return 0;
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    if (r === '7') d.setDate(d.getDate() - 6);
+    else if (r === '30') d.setDate(d.getDate() - 29);
+    return d.getTime();
+  }
+  function renderMyStats() {
+    var box = $('statsMine'); if (!box || !currentUser) return;
+    var uid = (isManager() && statsViewUid && users[statsViewUid]) ? statsViewUid : currentUser.id;
+    var u = users[uid] || currentUser;
+    var mine = uid === currentUser.id;
+    $('smTitle').textContent = mine ? '📊 Thống kê của tôi' : '📊 Thống kê của ' + (u.name || '');
+    $('smWho').innerHTML = 'Tài khoản: <b>' + esc(u.name || '') + '</b>' + (mine ? '' : '<button id="smBackBtn">← Về thống kê của tôi</button>');
+    var bb = $('smBackBtn'); if (bb) bb.onclick = function () { statsViewUid = null; renderTrafficStats(); };
+    Array.prototype.forEach.call($('smRanges').children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-r') === statsRange);
+      b.onclick = function () { statsRange = b.getAttribute('data-r'); renderTrafficStats(); };
+    });
+    var from = statsRangeStart(statsRange);
+    var logs = visitLogs[uid] || {};
+    var visits = 0, lastVisit = 0;
+    Object.keys(logs).forEach(function (k) {
+      var it = logs[k], t = it.timestamp || 0;
+      if (t >= from || (!t && statsRange === 'all')) visits++;
+      if (t > lastVisit) lastVisit = t;
+    });
+    var leads = Object.keys(customerLeads).map(function (k) { return customerLeads[k]; })
+      .filter(function (l) { return l && l.saleId === uid && !l.deletedAt && (l.createdAt || 0) >= from; })
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var qty = 0, amt = 0, billed = 0, pending = 0, under = 0;
+    leads.forEach(function (l) {
+      qty += Number(l.totalQty) || 0; amt += Number(l.totalAmount) || 0;
+      if (l.billed) billed++; else pending++;
+      if (minOrderAmount > 0 && (Number(l.totalAmount) || 0) > 0 && l.totalAmount < minOrderAmount && !l.billed) under++;
+    });
+    var conv = visits > 0 ? Math.min(100, Math.round(leads.length / visits * 100)) + '%' : '0%';
+    function card(v, label, hl) { return '<div class="sm-card' + (hl ? ' hl' : '') + '"><b>' + v + '</b><span>' + label + '</span></div>'; }
+    $('smGrid').innerHTML = card(visits, 'Lượt khách vào link') + card(leads.length, 'Khách đã gửi đơn', true) +
+      card(conv, 'Tỷ lệ gửi đơn') + card(qty + ' áo', 'Tổng số áo') + card(amt > 0 ? fmtVnd(amt) : '–', 'Tổng giá trị đơn') +
+      card(billed, 'Đã ghi hoá đơn') + card(pending, 'Chờ xử lý') + (under ? card(under, 'Chưa đủ tối thiểu') : '');
+    $('smSub').textContent = 'Lần cuối khách xem link: ' + (lastVisit ? new Date(lastVisit).toLocaleString('vi-VN') : '–');
+    $('smListWrap').innerHTML = leads.length ? '<table class="workshop-table"><thead><tr><th style="text-align:left;">Tên khách</th><th style="text-align:left;">SĐT / Zalo</th><th style="text-align:center;">Số lượng</th><th style="text-align:center;">Giá trị</th><th style="text-align:center;">Trạng thái</th><th style="text-align:center;">Thời gian gửi</th></tr></thead><tbody>' +
+      leads.map(function (l) {
+        var st = l.printed ? '🔵 Đã đặt in' : (l.billed ? '🟢 Đã ghi hoá đơn' : '⏳ Chờ xử lý');
+        return '<tr><td style="text-align:left;font-weight:600;">' + esc(l.customerName) + '</td><td style="text-align:left;color:var(--denim);font-weight:600;">' + esc(l.phone) + '</td><td style="text-align:center;font-weight:700;">' + (l.totalQty || 0) + ' áo</td><td style="text-align:center;">' + (l.totalAmount > 0 ? fmtVnd(l.totalAmount) : '–') + '</td><td style="text-align:center;font-size:12.5px;">' + st + '</td><td style="text-align:center;font-size:12px;color:var(--ink-soft);">' + (l.createdAt ? new Date(l.createdAt).toLocaleString('vi-VN') : '–') + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="img-hint" style="padding:10px 0;">Chưa có khách nào gửi đơn trong khoảng này.</div>';
+  }
   function renderTrafficStats() {
-    if (!isManager()) return;
+    if (!currentUser) return;
+    renderMyStats();
+    var mgr = isManager();
+    var tb = $('statsTeamBox'), hb = $('statsHistBox');
+    if (tb) tb.classList.toggle('hidden', !mgr);
+    if (hb) hb.classList.toggle('hidden', !mgr);
+    if (!mgr) return;
 
     var tbody = $('trafficStatsBody');
     if (!tbody) return;
@@ -2837,7 +2921,7 @@
     var today = todayStr();
 
     if (!allUsers.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--ink-soft);">Chưa có tài khoản nào.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--ink-soft);">Chưa có tài khoản nào.</td></tr>';
       return;
     }
 
@@ -2892,9 +2976,13 @@
         '<td style="text-align:center;font-weight:800;color:var(--stitch);font-size:15px;">' + r.totalLeads + ' đơn</td>' +
         '<td style="text-align:center;font-weight:600;color:var(--ok);">' + r.convRate + '</td>' +
         '<td style="text-align:center;font-size:12.5px;color:var(--ink-soft);">' + esc(lastTimeText) + '</td>' +
+        '<td style="text-align:center;"><button class="st-view-btn" data-statuid="' + esc(r.user.id) + '">Xem</button></td>' +
       '</tr>';
     }).join('');
 
+    Array.prototype.forEach.call(tbody.querySelectorAll('[data-statuid]'), function (b) {
+      b.onclick = function () { statsViewUid = b.getAttribute('data-statuid'); renderTrafficStats(); var m = $('statsMine'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'start' }); };
+    });
     var histBody = $('leadsHistoryBody');
     if (histBody) {
       var allLeads = Object.keys(customerLeads).map(function(k) { return customerLeads[k]; })
@@ -2984,7 +3072,7 @@
     $('whoRole').textContent = roleLabel(currentUser.role);
     $('whoRole').className = 'role-chip' + (isManager() ? ' manager' : '');
     $('tabAggBtn').classList.toggle('hidden', !isManager());
-    $('tabStatsBtn').classList.toggle('hidden', !isManager());
+    $('tabStatsBtn').classList.toggle('hidden', false);
     $('tabManageBtn').classList.toggle('hidden', !canManageProducts());
     $('tabAccountsBtn').classList.toggle('hidden', !isManager());
 
@@ -3023,7 +3111,7 @@
       }
     };
 
-    var allowedTab = currentTab === 'order' || currentTab === 'leads' || (currentTab === 'manage' && canManageProducts()) || ((currentTab === 'agg' || currentTab === 'stats' || currentTab === 'accounts') && isManager());
+    var allowedTab = currentTab === 'order' || currentTab === 'leads' || (currentTab === 'manage' && canManageProducts()) || (currentTab === 'stats' || ((currentTab === 'agg' || currentTab === 'accounts') && isManager()));
     if (!allowedTab) switchTab('order');
     else renderCurrentTab();
   }
@@ -4268,11 +4356,11 @@
   function parseSheetColors(txt) {
     var t = String(txt || '').trim();
     if (!t || t === '-') return [];
-    var ix = t.search(/[;:]/);
-    if (ix >= 0) t = t.slice(ix + 1);
+    var ix = t.search(/:/);                                    // bỏ nhãn kiểu "Màu: Đen - Trắng"
+    if (ix >= 0 && ix < 15) t = t.slice(ix + 1);
     var fix = { 'DƯƠNG': 'Xanh dương', 'HỔNG': 'Hồng' };      // chuẩn hoá tên màu / sửa lỗi gõ trong bảng
     var out = [];
-    t.split('-').forEach(function (part) {
+    t.split(/\s*[-–—,;\/+&|\n]\s*|\s+và\s+/i).forEach(function (part) {
       var u = part.trim().toUpperCase();
       if (!u) return;
       var c = fix[u] || normalizeColorName(u);
@@ -4285,11 +4373,11 @@
     var dropWords = { 'áo': 1, 'quần': 1, 'cổ': 1 };          // tên quá 25 ký tự thì bỏ bớt chữ đầu cho vừa
     while ((code + '-' + words.join(' ')).length > 25 && words.length > 1 && dropWords[words[0].toLowerCase()]) words.shift();
     while ((code + '-' + words.join(' ')).length > 25 && words.length > 1) words.pop();
-    var colors = parseSheetColors(colorTxt);
+    var colors = parseSheetColors(colorTxt), colorsFromSheet = colors.length > 0;
     if (!colors.length) { colors = ['Đen', 'Trắng']; warnings.push(code + ': bảng không ghi màu — tạm dùng Đen, Trắng, anh sửa lại sau.'); }
     var low = String(rawName).normalize('NFC').toLowerCase();
     var item = {
-      code: code, name: code + '-' + words.join(' '), colors: colors,
+      code: code, name: code + '-' + words.join(' '), colors: colors, colorsFromSheet: colorsFromSheet,
       tiers: { p10: pr[0], p100: pr[1], p1000: pr[2] },
       category: (code.charAt(0) === 'Q' || /đùi|short/.test(low)) ? 'Quần' : 'Áo',
       soldOut: /tam het|het hang/.test(stripVi(statusTxt || ''))
@@ -4353,6 +4441,11 @@
       if (oldArr.join('/') !== newArr.join('/')) diffs.push('giá ' + (oldArr.length ? oldArr.map(fmtNum).join(' / ') : 'chưa có') + ' → ' + newArr.map(fmtNum).join(' / '));
       if (!!p.soldOut !== !!it.soldOut) diffs.push(it.soldOut ? 'chuyển sang "Tạm hết"' : 'có hàng trở lại');
       if (it.sizeNote && p.sizeNote !== it.sizeNote) { var szKeys = parseSizes(it.sizeNote).map(function (z) { return z.key; }); diffs.push('size: ' + (szKeys.length ? szKeys.join('/') : it.sizeNote)); }
+      if (it.colorsFromSheet) {
+        var haveC = (p.colors || []).map(function (c) { return String(c).toLowerCase(); });
+        var addC = it.colors.filter(function (c) { return haveC.indexOf(String(c).toLowerCase()) === -1; });
+        if (addC.length) diffs.push('thêm màu: ' + addC.join(', '));
+      }
       if (diffs.length) plan.change.push({ pid: pid, item: it, name: p.name, diffs: diffs }); else plan.same.push(it);
     });
     Object.keys(byCode).forEach(function (cd) { if (!inSheet[cd]) plan.missing.push(products[byCode[cd]].name); });
@@ -4377,6 +4470,11 @@
       updates[base + 'tiers'] = ch.item.tiers;
       updates[base + 'soldOut'] = ch.item.soldOut ? true : null;
       if (ch.item.sizeNote) updates[base + 'sizeNote'] = ch.item.sizeNote;
+      if (ch.item.colorsFromSheet) {              // chỉ THÊM màu còn thiếu, không xoá màu cũ (tránh mất ảnh/đơn đã gắn màu)
+        var cur = ((products[ch.pid] || {}).colors || []).slice();
+        ch.item.colors.forEach(function (c) { if (cur.map(function (x) { return String(x).toLowerCase(); }).indexOf(String(c).toLowerCase()) === -1) cur.push(c); });
+        updates[base + 'colors'] = cur;
+      }
     });
     return db.ref().update(updates);
   }
@@ -5181,13 +5279,13 @@
         }
       }
       renderShell();
-      if (!isGuestMode && isManager() && currentTab === 'stats') renderTrafficStats();
+      if (!isGuestMode && currentTab === 'stats') renderTrafficStats();
     });
     else { users = {}; usersLoaded = true; renderShell(); }
 
     if (!isGuestMode) db.ref('visitLogs').on('value', function (snap) {
       visitLogs = snap.val() || {};
-      if (isManager() && currentTab === 'stats') renderTrafficStats();
+      if (currentTab === 'stats') renderTrafficStats();
     });
 
     db.ref('products').on('value', function (snap) {
