@@ -895,7 +895,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 30/11 · sửa lấy đủ màu từ bảng giá · 📊 Thống kê riêng theo nick · 🧾 Lên hoá đơn</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 30/11 · màu lấy đúng theo bảng giá sỉ · 📊 Thống kê riêng theo nick · 🧾 Lên hoá đơn</div>
     </div>
   </aside>
 
@@ -4442,9 +4442,9 @@
       if (!!p.soldOut !== !!it.soldOut) diffs.push(it.soldOut ? 'chuyển sang "Tạm hết"' : 'có hàng trở lại');
       if (it.sizeNote && p.sizeNote !== it.sizeNote) { var szKeys = parseSizes(it.sizeNote).map(function (z) { return z.key; }); diffs.push('size: ' + (szKeys.length ? szKeys.join('/') : it.sizeNote)); }
       if (it.colorsFromSheet) {
-        var haveC = (p.colors || []).map(function (c) { return String(c).toLowerCase(); });
-        var addC = it.colors.filter(function (c) { return haveC.indexOf(String(c).toLowerCase()) === -1; });
-        if (addC.length) diffs.push('thêm màu: ' + addC.join(', '));
+        var haveC = (p.colors || []).map(function (c) { return String(c).toLowerCase(); }).sort().join('|');
+        var newC = it.colors.map(function (c) { return String(c).toLowerCase(); }).sort().join('|');
+        if (haveC !== newC) diffs.push('màu: ' + ((p.colors || []).join(', ') || 'chưa có') + ' → ' + it.colors.join(', '));
       }
       if (diffs.length) plan.change.push({ pid: pid, item: it, name: p.name, diffs: diffs }); else plan.same.push(it);
     });
@@ -4470,11 +4470,7 @@
       updates[base + 'tiers'] = ch.item.tiers;
       updates[base + 'soldOut'] = ch.item.soldOut ? true : null;
       if (ch.item.sizeNote) updates[base + 'sizeNote'] = ch.item.sizeNote;
-      if (ch.item.colorsFromSheet) {              // chỉ THÊM màu còn thiếu, không xoá màu cũ (tránh mất ảnh/đơn đã gắn màu)
-        var cur = ((products[ch.pid] || {}).colors || []).slice();
-        ch.item.colors.forEach(function (c) { if (cur.map(function (x) { return String(x).toLowerCase(); }).indexOf(String(c).toLowerCase()) === -1) cur.push(c); });
-        updates[base + 'colors'] = cur;
-      }
+      if (ch.item.colorsFromSheet) updates[base + 'colors'] = ch.item.colors;   // màu CHỈ theo bảng giá sỉ, bỏ màu thêm tay
     });
     return db.ref().update(updates);
   }
