@@ -548,6 +548,12 @@
   .cat-noimg { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink-soft); background: var(--paper); }
   .cat-cap { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(33,31,26,.84) 0%, rgba(33,31,26,.58) 55%, rgba(33,31,26,0) 100%); color: #fff; padding: 26px 10px 7px; display: flex; flex-direction: column; gap: 1px; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
   .cat-kick { font-size: 11px; opacity: .85; }
+  #guestCatTiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .cat-tile.auto { background: #fff; }
+  .cat-tile.auto img { height: calc(100% - 50px); filter: none; }
+  .cat-tile.auto .cat-cap { background: #2f4a6b; padding: 6px 10px 7px; text-shadow: none; }
+  .cat-tile.auto .cat-kick { display: none; }
+  .cat-badge { position: absolute; top: 8px; left: 8px; background: #c2306a; color: #fff; font-size: 13px; font-weight: 800; padding: 2px 10px; border-radius: 7px; box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 1; }
   .cat-name { font-weight: 700; font-size: 14px; line-height: 1.25; }
   .cat-sub { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; opacity: .92; }
   .cat-tile.active { border-color: #d63a2f; box-shadow: 0 0 0 2px rgba(214,58,47,.25); }
@@ -906,7 +912,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · tab A57… hiện đúng ảnh trễ vai riêng của từng mã · A67 lấy ảnh A65</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · banner A65/A67 sáng, rõ ảnh + nhãn mã · tab A57… hiện đúng ảnh riêng</div>
     </div>
   </aside>
 
@@ -2024,8 +2030,10 @@
       });
       tilesBox.innerHTML = catSets.map(function (cs) {
         var cv = coverOf(cs), on = activeCat === cs.key && !searching;
-        return '<button type="button" class="cat-tile' + (on ? ' active' : '') + '" data-cat="' + esc(cs.key) + '">' +
-          (cv ? '<img src="' + esc(cv) + '" alt="">' : '<span class="cat-noimg">Chưa có ảnh bìa</span>') +
+        var autoTile = !(covers[cs.key] && /^https?:\/\//i.test(covers[cs.key])) && cs.key !== 'other';      // chưa có banner thiết kế: ảnh sáng phía trên + dải tên phía dưới (không phủ tối lên ảnh)
+        var codeBadge = (autoTile && cs.base && cs.base !== 'a55' && bases[cs.base]) ? '<span class="cat-badge">' + esc(bases[cs.base].code) + '</span>' : '';
+        return '<button type="button" class="cat-tile' + (on ? ' active' : '') + (autoTile ? ' auto' : '') + '" data-cat="' + esc(cs.key) + '">' +
+          (cv ? '<img src="' + esc(cv) + '" alt="">' : '<span class="cat-noimg">Chưa có ảnh bìa</span>') + codeBadge +
           (pickedByCat[cs.key] ? '<span class="cat-picked">Đã chọn ' + pickedByCat[cs.key] + ' áo</span>' : '') +
           '<span class="cat-cap">' + (cs.kicker ? '<span class="cat-kick">' + esc(cs.kicker) + '</span>' : '') +
           '<span class="cat-name">' + esc(cs.title) + '</span>' +
