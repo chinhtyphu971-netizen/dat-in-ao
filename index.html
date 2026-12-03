@@ -895,7 +895,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · hình in riêng cho từng loại áo (A57, mã mới…) · màu theo bảng giá sỉ · 📊 Thống kê riêng theo nick</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · có tab riêng cho từng mã in hình ở Quản lý mẫu · màu theo bảng giá sỉ</div>
     </div>
   </aside>
 
@@ -4126,13 +4126,16 @@
     var plist = productList().filter(function (p) { return isManager() || p.section !== 'other'; })    // Người thêm mẫu chỉ làm việc với mẫu A55
       .sort(function (a, b) { return compareByCodeDesc(a, b) || ((b.createdAt || 0) - (a.createdAt || 0)); });
     if (!isManager()) manageSection = 'a55';
-    var secCounts = { a55: 0, other: 0 };
-    plist.forEach(function (p) { secCounts[sectionOf(p)]++; });
-    var sectionList = plist.filter(function (p) { return sectionOf(p) === manageSection; });
+    function manageKeyOf(p) { return (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + p.onlyBase : sectionOf(p); }
+    var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseListAll().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + b.code + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }]);
+    if (!manageTabs.some(function (t) { return t.key === manageSection; })) manageSection = 'a55';
+    var secCounts = {};
+    plist.forEach(function (p) { var k = manageKeyOf(p); secCounts[k] = (secCounts[k] || 0) + 1; });
+    var sectionList = plist.filter(function (p) { return manageKeyOf(p) === manageSection; });
     var uncatCount = sectionList.filter(function (p) { return !p.category; }).length;
     var shownList = manageOnlyUncat ? sectionList.filter(function (p) { return !p.category; }) : sectionList;
-    var manageTabsHtml = !isManager() ? '' : '<div class="gs-tabs" id="manageSectionTabs">' + SECTIONS.map(function (x) {
-      return '<button class="gs-tab' + (manageSection === x.key ? ' active' : '') + '" data-sec="' + x.key + '">' + esc(x.label) + '<span class="gs-count">' + secCounts[x.key] + '</span></button>';
+    var manageTabsHtml = !isManager() ? '' : '<div class="gs-tabs" id="manageSectionTabs">' + manageTabs.map(function (x) {
+      return '<button class="gs-tab' + (manageSection === x.key ? ' active' : '') + '" data-sec="' + esc(x.key) + '">' + esc(x.label) + '<span class="gs-count">' + (secCounts[x.key] || 0) + '</span></button>';
     }).join('') + '</div>';
     var uncatBarHtml = (isManager() && (uncatCount > 0 || manageOnlyUncat))
       ? '<div class="uncat-bar"><span>⚠️ Còn <b>' + uncatCount + '</b> mẫu chưa chọn "Loại" — khách bấm lọc sẽ không thấy các mẫu này.</span>' +
@@ -4184,9 +4187,9 @@
       (isManager() ? (
       '<div class="field-row"><label>Giá bán (đ/áo): 1 giá, hoặc 3 giá sỉ bậc 10 / 100 / 1000 áo cách nhau dấu / — để trống nếu chưa có giá</label><input type="text" id="priceInput" placeholder="VD: 185000 hoặc 22000/21000/19000"></div>' +
       (baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào? (chỉ áp dụng khi mục là "Mẫu A55 in")</label><select id="attr_onlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
-        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '">Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
+        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (manageSection === 'b:' + b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
       '<div class="field-row"><label>Thuộc mục (khách chuyển qua lại bằng tab)</label><select id="attr_section" class="attr-select">' +
-        SECTIONS.map(function (x) { return '<option value="' + x.key + '"' + (x.key === manageSection ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></div>' +
+        SECTIONS.map(function (x) { return '<option value="' + x.key + '"' + (x.key === (manageSection.indexOf('b:') === 0 ? 'a55' : manageSection) ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></div>' +
       '<div class="attr-select-row">' + PRODUCT_ATTRS.map(function (a) {
         return '<div class="field-row"><label>' + esc(a.label) + ' (để khách lọc)</label><select id="attr_' + a.key + '" class="attr-select"><option value="">— Chưa chọn —</option>' +
           a.options.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</select></div>';
@@ -4217,7 +4220,9 @@
       tab.addEventListener('click', function () {
         manageSection = tab.dataset.sec;
         manageOnlyUncat = false;
-        var f = $('attr_section'); if (f) f.value = manageSection;     // form "Thêm mẫu" đi theo tab đang xem
+        var isB = manageSection.indexOf('b:') === 0;
+        var f = $('attr_section'); if (f) f.value = isB ? 'a55' : manageSection;     // form "Thêm mẫu" đi theo tab đang xem
+        var fb = $('attr_onlyBase'); if (fb) fb.value = isB ? manageSection.slice(2) : '';
         renderManage();
       });
     });
@@ -5228,7 +5233,7 @@
       newProduct.section = 'a55';     // Người thêm mẫu chỉ được thêm mẫu A55, không đặt giá/phân loại
     }
     db.ref('products').push(newProduct).then(function () {
-      manageSection = newProduct.section;      // chuyển sang tab của mẫu vừa thêm để anh thấy ngay
+      manageSection = (newProduct.section === 'a55' && newProduct.onlyBase) ? 'b:' + newProduct.onlyBase : newProduct.section;      // chuyển sang tab của mẫu vừa thêm để anh thấy ngay
       if (isManager()) {
         toast('Đã thêm mẫu áo thành công.');
       } else {
