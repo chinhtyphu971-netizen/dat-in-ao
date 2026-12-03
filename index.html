@@ -906,7 +906,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · tab A57/A65… hiện cả hình chung có ảnh riêng · A67 lấy ảnh A65</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · tab A57… hiện đúng ảnh trễ vai riêng của từng mã · A67 lấy ảnh A65</div>
     </div>
   </aside>
 
@@ -4310,6 +4310,12 @@
     listEl.innerHTML = !shownList.length ? '<div class="empty">' + (sectionList.length ? 'Tất cả mẫu trong mục này đã được phân loại 🎉' : 'Mục này chưa có mẫu nào.') + '</div>' : shownList.map(function (p) {
       if (p.id === editingProductId) return renderEditProductForm(p);
       var colors = baseColorsOf(p);
+      var thumbUrl = p.imageUrl;
+      if (manageSection.indexOf('b:') === 0) {         // đang xem tab của 1 loại áo (A57…): hiện ảnh riêng của loại áo đó (khách thấy ảnh này), không phải ảnh A55
+        var tb = bases[manageSection.slice(2)] || {}, ovT = baseImgList(p, manageSection.slice(2));
+        if (!ovT.length) baseListAll().forEach(function (bb) { if (!ovT.length && baseOwnerId(bb) === manageSection.slice(2)) ovT = baseImgList(p, bb.id); });
+        if (ovT.length) thumbUrl = ovT[0];
+      }
       var hidden = !!p.hidden;
       var isPending = p.status === 'pending_approval';
       var editable = canEditProduct(p);
@@ -4346,7 +4352,7 @@
           }).join('') + '</div>'
         : '<div class="mli-attrs-text">' + esc([priceSummary(p), p.soldOut ? 'Tạm hết' : '', sectionLabel(sectionOf(p)), attrTagsText(p)].filter(Boolean).join(' · ')) + '</div>';
       return '<div class="manage-list-item' + (hidden || isPending ? ' is-hidden' : '') + '">' +
-        (p.imageUrl ? '<img data-lightbox="' + esc(p.imageUrl) + '" src="' + esc(p.imageUrl) + '">' : '<div class="pc-thumb placeholder" style="width:44px;height:44px;">–</div>') +
+        (thumbUrl ? '<img data-lightbox="' + esc(thumbUrl) + '" src="' + esc(thumbUrl) + '">' : '<div class="pc-thumb placeholder" style="width:44px;height:44px;">–</div>') +
         '<div class="mli-info"><div class="mli-name">' + esc(p.name) + tagStatus + (imagesOf(p).length > 1 ? ' <span class="mli-multi">' + IMAGES_ICON_SVG + ' ' + imagesOf(p).length + ' ảnh</span>' : '') + (p.onlyBase && bases[p.onlyBase] ? ' <span class="mli-multi">Chỉ riêng ' + esc(baseGroupLabel(baseOwnerId({ id: p.onlyBase, shareFrom: bases[p.onlyBase].shareFrom }))) + '</span>' : '') + (isManager() && p.section !== 'other' ? baseListAll().filter(function (b) { return baseImgList(p, b.id).length; }).map(function (b) { return ' <span class="mli-multi">' + esc(b.code) + ': ảnh riêng</span>'; }).join('') : '') + '</div><div class="mli-colors">' + colors.join(', ') + '</div>' + attrsHtml + ownerNote + '</div>' +
         '<div class="mli-actions">' + actions + '</div></div>';
     }).join('');
