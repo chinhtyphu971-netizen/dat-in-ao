@@ -906,7 +906,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · ô "Mục" của mẫu hiện đúng mã in (A65 + A67…) · A67 lấy ảnh A65</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · tab A57/A65… hiện cả hình chung có ảnh riêng · A67 lấy ảnh A65</div>
     </div>
   </aside>
 
@@ -4163,9 +4163,19 @@
     function manageKeyOf(p) { return (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + baseOwnerId(Object.assign({ id: p.onlyBase }, bases[p.onlyBase])) : sectionOf(p); }
     var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseOwnersList().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + baseGroupLabel(b.id) + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }].filter(function (t) { return isManager() || t.key !== 'other'; }));
     if (!manageTabs.some(function (t) { return t.key === manageSection; })) manageSection = 'a55';
+    // Tab của loại áo hiện cả các hình H dùng chung (nếu loại áo đó không "chỉ có hình riêng") + hình riêng — đúng như khách thấy ở mục đó
+    function manageTabHas(p, key) {
+      if (key === 'other') return sectionOf(p) === 'other';
+      if (sectionOf(p) !== 'a55') return false;
+      var ex = !!(p.onlyBase && bases[p.onlyBase]);
+      if (key === 'a55') return !ex;
+      var ow = key.slice(2);
+      if (ex) return baseOwnerId({ id: p.onlyBase, shareFrom: bases[p.onlyBase].shareFrom }) === ow;
+      return !(bases[ow] && bases[ow].ownOnly);
+    }
     var secCounts = {};
-    plist.forEach(function (p) { var k = manageKeyOf(p); secCounts[k] = (secCounts[k] || 0) + 1; });
-    var sectionList = plist.filter(function (p) { return manageKeyOf(p) === manageSection; });
+    manageTabs.forEach(function (t) { secCounts[t.key] = plist.filter(function (p) { return manageTabHas(p, t.key); }).length; });
+    var sectionList = plist.filter(function (p) { return manageTabHas(p, manageSection); });
     var uncatCount = sectionList.filter(function (p) { return !p.category; }).length;
     var shownList = manageOnlyUncat ? sectionList.filter(function (p) { return !p.category; }) : sectionList;
     var manageTabsHtml = !canManageProducts() ? '' : '<div class="gs-tabs" id="manageSectionTabs">' + manageTabs.map(function (x) {
