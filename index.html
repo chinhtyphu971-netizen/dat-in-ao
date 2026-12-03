@@ -826,6 +826,8 @@
 
 .quick-add{border:1.5px dashed var(--line,#d9d2c3);border-radius:12px;padding:12px;margin:0 0 12px;background:#fffdf7}
 .quick-add .qa-title{font-size:14px;margin-bottom:8px}
+.quick-add .qa-more{margin-bottom:8px;font-size:13px}
+.quick-add .qa-more summary{cursor:pointer;color:var(--ink-soft);margin-bottom:6px}
 .quick-add textarea{width:100%;box-sizing:border-box;font-size:13px;border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;margin-bottom:8px}
 .quick-add .qa-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .quick-add .qa-row label{flex:1 1 180px;font-size:12px;color:var(--ink-soft)}
@@ -902,7 +904,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · Danh sách mã theo từng mã in (A65 + A67…) · hình in riêng từng mã · màu theo bảng giá sỉ</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · thêm từng hình in 1 lần, tự tách màu "2 màu : đen - trắng" · A65 + A67 dùng chung bộ hình</div>
     </div>
   </aside>
 
@@ -1285,7 +1287,7 @@
         var ownPrice = Number(b.price) > 0 || !!b.tiers;
         v.price = Number(b.price) > 0 ? Number(b.price) : (ownPrice ? 0 : (Number(pr.price) || 0));
         v.tiers = ownPrice ? (b.tiers || null) : (pr.tiers || null);
-        v.colors = (b.colors && b.colors.length) ? b.colors.slice() : (pr.colors || []).slice();
+        v.colors = (b.colors && b.colors.length && cleanColors(b.colors).length) ? cleanColors(b.colors) : (pr.colors || []).slice();
         v.sizeNote = b.sizeNote || pr.sizeNote || '';
         // Ảnh riêng của loại áo (VD người mẫu mặc áo trễ vai): có thì dùng, chưa có thì tạm dùng ảnh A55
         var ovImgs = baseImgList(pr, b.id);
@@ -3318,9 +3320,22 @@
     return out;
   }
   function sizesOf(p) { return p ? parseSizes(p.sizeNote) : []; }
+  // Làm sạch danh sách màu: tách "Đen - be sữa- nâu" / "2 màu : đen - trắng" thành từng màu, bỏ chữ "N màu"
+  function cleanColors(arr) {
+    var out = [], seen = {};
+    (arr || []).forEach(function (raw) {
+      var t = String(raw == null ? '' : raw).trim();
+      var ix = t.indexOf(':'); if (ix >= 0 && ix < 15) t = t.slice(ix + 1);
+      t.split(/\s*[-–—,;\/+&|\n]\s*|\s+và\s+/i).forEach(function (part) {
+        var u = part.trim(); if (!u || /^\d+\s*(màu|mầu)$/i.test(u)) return;
+        var c = normalizeColorName(u.toUpperCase()); if (c && !seen[c.toLowerCase()]) { seen[c.toLowerCase()] = 1; out.push(c); }
+      });
+    });
+    return out;
+  }
   function baseColorsOf(p) {
-    var cs = (p.colors || []).filter(function (c) { return !/^\s*\d+\s*mầu?\s*$|^\s*\d+\s*màu\s*$/i.test(String(c)) && String(c).indexOf(' - ') === -1; });   // bỏ mục rác như "3 màu", "Đen - be sữa - nâu"
-    return cs.length ? cs : (p.colors && p.colors.length ? p.colors : DEFAULT_COLORS);
+    var cs = cleanColors(p.colors);
+    return cs.length ? cs : DEFAULT_COLORS;
   }
   // Các "ô số lượng" hợp lệ của mẫu: màu thuần (đơn cũ chưa có size vẫn tính) + màu · size nếu mẫu có size
   function colorsOf(p) {
@@ -4158,10 +4173,11 @@
     var qaLabel = qaBase ? baseGroupLabel(manageSection.slice(2)) : '';
     var quickAddHtml = manageSection === 'other' ? '' :
       '<div class="quick-add" id="quickAddBox"><div class="qa-title">➕ Thêm hình in cho <b>' + esc(qaBase ? 'Mẫu ' + qaLabel + ' in' : 'Mẫu A55 in (dùng chung)') + '</b></div>' +
-      '<textarea id="qaLines" rows="4" placeholder="Mỗi dòng 1 hình: tên hình rồi cách 1 khoảng trắng + link ảnh&#10;VD: K1-Hello Kitty https://anh.com/k1.jpg&#10;K2-Gấu Dâu https://anh.com/k2.jpg"></textarea>' +
-      '<div class="qa-row"><label>Màu (cách nhau dấu phẩy)<input type="text" id="qaColors" value="' + esc(((qaBase && qaBase.colors && qaBase.colors.length) ? qaBase.colors : DEFAULT_COLORS).join(', ')) + '"></label>' +
+      '<div class="qa-row"><label>Tên hình (tối đa 25 ký tự)<input type="text" id="qaName" maxlength="25" placeholder="VD: K1-Hello Kitty"></label><label>Link ảnh<input type="text" id="qaUrl" placeholder="https://..."></label></div>' +
+      '<details class="qa-more"><summary>Thêm nhiều hình cùng lúc</summary><textarea id="qaLines" rows="4" placeholder="Mỗi dòng 1 hình: tên hình rồi cách 1 khoảng trắng + link ảnh&#10;VD: K1-Hello Kitty https://anh.com/k1.jpg&#10;K2-Gấu Dâu https://anh.com/k2.jpg"></textarea></details>' +
+      '<div class="qa-row"><label>Màu (cách nhau dấu phẩy)<input type="text" id="qaColors" value="' + esc(((qaBase && cleanColors(qaBase.colors).length) ? cleanColors(qaBase.colors) : DEFAULT_COLORS).join(', ')) + '"></label>' +
       (isManager() ? '<label>Giá (trống = theo loại áo)<input type="text" id="qaPrice" placeholder="VD: 185000"></label>' : '') + '</div>' +
-      '<button class="btn primary" id="qaAddBtn">➕ Thêm các hình này</button>' +
+      '<button class="btn primary" id="qaAddBtn">➕ Thêm hình</button>' +
       (!isManager() ? '<div class="img-hint" style="margin-top:6px;">Hình thêm xong chờ Quản lý duyệt mới hiện cho khách.</div>' : '') + '</div>';
     var pendingList = isManager() ? plist.filter(function (p) { return p.status === 'pending_approval'; }) : [];
     var pendingPanelHtml = '';
@@ -4797,8 +4813,7 @@
   // =============== QUẢN LÝ LOẠI ÁO NỀN (A55 mặc định + các loại thêm như A57) ===============
   function parseColorList(text) {
     var seen = {}, out = [];
-    String(text || '').split(/[,;\n]+/).forEach(function (c) { var nc = normalizeColorName(c.trim()); if (nc && !seen[nc]) { seen[nc] = 1; out.push(nc); } });
-    return out;
+    return cleanColors(String(text || '').split(/\n/));
   }
   // ---------- DANH SÁCH MÃ: chép tất cả mã (kèm tên), cách nhau bằng dấu phẩy ----------
   var CUSTOM_PRINT_LABEL = 'IN THEO YÊU CẦU KHÁCH';      // H00: không phải mẫu có sẵn, là dòng mặc định ở đầu danh sách mã in
@@ -5297,7 +5312,12 @@
   function quickAddProducts(baseId) {
     if (!canManageProducts()) return;
     var lines = String(($('qaLines') || {}).value || '').split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    if (!lines.length) { toast('Chưa có dòng nào. Mỗi dòng: tên hình + khoảng trắng + link ảnh.'); return; }
+    var oneName = String(($('qaName') || {}).value || '').trim(), oneUrl = String(($('qaUrl') || {}).value || '').trim();
+    if (oneName || oneUrl) {
+      if (!oneName || !/^https?:\/\//i.test(oneUrl)) { toast('Nhập đủ tên hình và link ảnh (bắt đầu bằng http...).'); return; }
+      lines.unshift(oneName + ' ' + oneUrl);
+    }
+    if (!lines.length) { toast('Nhập tên hình và link ảnh.'); return; }
     var colors = String(($('qaColors') || {}).value || '').split(',').map(function (x) { return normalizeColorName(x.trim()); }).filter(Boolean);
     if (!colors.length) colors = DEFAULT_COLORS.slice();
     var pr = isManager() && $('qaPrice') ? parsePriceInput($('qaPrice').value) : { price: 0 };
@@ -5319,7 +5339,7 @@
     Promise.all(recs.map(function (r) { return db.ref('products').push(r); })).then(function () {
       toast('Đã thêm ' + recs.length + ' hình' + (isManager() ? '.' : ' — chờ Quản lý duyệt.'));
       renderManage();
-    }).catch(function (e) { if (btn) { btn.disabled = false; btn.textContent = '➕ Thêm các hình này'; } toast('Lỗi: ' + e.message); });
+    }).catch(function (e) { if (btn) { btn.disabled = false; btn.textContent = '➕ Thêm hình'; } toast('Lỗi: ' + e.message); });
   }
 
   function deleteProduct(pid) {
