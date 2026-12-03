@@ -902,7 +902,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · thêm nhiều hình in ngay tại tab từng mã (A57/A65/A67…) · màu theo bảng giá sỉ</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · A65 + A67 dùng chung 1 bộ hình in · hình in riêng từng mã · màu theo bảng giá sỉ</div>
     </div>
   </aside>
 
@@ -1254,6 +1254,11 @@
     return Object.keys(bases).map(function (id) { return Object.assign({ id: id }, bases[id]); })
       .filter(function (b) { return b && b.code; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
   }
+  // Nhiều loại áo có thể dùng CHUNG 1 bộ hình in (VD A65 + A67): loại áo "shareFrom" lấy hình của loại áo chủ
+  function baseOwnerId(b) { var o = b && b.shareFrom && bases[b.shareFrom]; return (o && !o.shareFrom) ? b.shareFrom : (b ? b.id : ''); }
+  function baseOwnersList() { return baseListAll().filter(function (b) { return baseOwnerId(b) === b.id; }); }
+  function baseGroupCodes(ownerId) { return baseListAll().filter(function (b) { return baseOwnerId(b) === ownerId; }).map(function (b) { return b.code; }); }
+  function baseGroupLabel(ownerId) { return baseGroupCodes(ownerId).join(' + '); }
   function baseListVisible() { return baseListAll().filter(function (b) { return !b.hidden; }); }
   function baseDisplayName(b) { return b.name || ('Áo ' + b.code); }
   function baseImgList(pr, baseId) {
@@ -1270,8 +1275,9 @@
       Object.keys(real).forEach(function (pid) {
         var pr = real[pid];
         if (!pr || pr.section === 'other') return;                 // chỉ các hình in mới có nhiều loại áo
-        if (pr.onlyBase && pr.onlyBase !== b.id) return;           // hình in RIÊNG của 1 loại áo: không nhân sang loại khác
-        if (b.ownOnly && pr.onlyBase !== b.id) return;             // loại áo chỉ dùng hình riêng: không lấy hình chung của A55
+        var ownId = baseOwnerId(b);
+        if (pr.onlyBase && pr.onlyBase !== ownId && pr.onlyBase !== b.id) return;     // hình in RIÊNG của 1 loại áo (hoặc nhóm loại áo dùng chung): không nhân sang loại khác
+        if (((bases[ownId] && bases[ownId].ownOnly) || b.ownOnly) && pr.onlyBase !== ownId && pr.onlyBase !== b.id) return;   // loại áo chỉ dùng hình riêng: không lấy hình chung của A55
         var v = Object.assign({}, pr);
         v.baseOf = pid; v.baseId = b.id; v.baseCode = b.code; v.baseHidden = !!b.hidden;
         v.name = String(pr.name || '') + ' · ' + b.code;
@@ -4133,8 +4139,8 @@
     var plist = productList().filter(function (p) { return isManager() || p.section !== 'other'; })    // Người thêm mẫu chỉ làm việc với mẫu A55
       .sort(function (a, b) { return compareByCodeDesc(a, b) || ((b.createdAt || 0) - (a.createdAt || 0)); });
     if (!isManager() && manageSection === 'other') manageSection = 'a55';
-    function manageKeyOf(p) { return (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + p.onlyBase : sectionOf(p); }
-    var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseListAll().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + b.code + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }].filter(function (t) { return isManager() || t.key !== 'other'; }));
+    function manageKeyOf(p) { return (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + baseOwnerId(Object.assign({ id: p.onlyBase }, bases[p.onlyBase])) : sectionOf(p); }
+    var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseOwnersList().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + baseGroupLabel(b.id) + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }].filter(function (t) { return isManager() || t.key !== 'other'; }));
     if (!manageTabs.some(function (t) { return t.key === manageSection; })) manageSection = 'a55';
     var secCounts = {};
     plist.forEach(function (p) { var k = manageKeyOf(p); secCounts[k] = (secCounts[k] || 0) + 1; });
@@ -4149,8 +4155,9 @@
         '<button class="btn ghost small" id="toggleUncatBtn">' + (manageOnlyUncat ? 'Hiện tất cả mẫu' : 'Chỉ hiện mẫu chưa phân loại') + '</button></div>'
       : '';
     var qaBase = manageSection.indexOf('b:') === 0 ? bases[manageSection.slice(2)] : null;
+    var qaLabel = qaBase ? baseGroupLabel(manageSection.slice(2)) : '';
     var quickAddHtml = manageSection === 'other' ? '' :
-      '<div class="quick-add" id="quickAddBox"><div class="qa-title">➕ Thêm hình in cho <b>' + esc(qaBase ? 'Mẫu ' + qaBase.code + ' in' : 'Mẫu A55 in (dùng chung)') + '</b></div>' +
+      '<div class="quick-add" id="quickAddBox"><div class="qa-title">➕ Thêm hình in cho <b>' + esc(qaBase ? 'Mẫu ' + qaLabel + ' in' : 'Mẫu A55 in (dùng chung)') + '</b></div>' +
       '<textarea id="qaLines" rows="4" placeholder="Mỗi dòng 1 hình: tên hình rồi cách 1 khoảng trắng + link ảnh&#10;VD: K1-Hello Kitty https://anh.com/k1.jpg&#10;K2-Gấu Dâu https://anh.com/k2.jpg"></textarea>' +
       '<div class="qa-row"><label>Màu (cách nhau dấu phẩy)<input type="text" id="qaColors" value="' + esc(((qaBase && qaBase.colors && qaBase.colors.length) ? qaBase.colors : DEFAULT_COLORS).join(', ')) + '"></label>' +
       (isManager() ? '<label>Giá (trống = theo loại áo)<input type="text" id="qaPrice" placeholder="VD: 185000"></label>' : '') + '</div>' +
@@ -4181,7 +4188,7 @@
     // 3 công cụ ít dùng được thu gọn thành 1 dòng mỏng, bấm vào mới mở ra
     var baseSummary = baseListAll().length ? 'A55 + ' + baseListAll().map(function (b) { return esc(b.code); }).join(' + ') : 'Chỉ có A55';
     var onlyBaseHtml = (baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào? (chỉ áp dụng khi mục là "Mẫu A55 in")</label><select id="attr_onlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
-        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (manageSection === 'b:' + b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '');
+        baseOwnersList().map(function (b) { return '<option value="' + esc(b.id) + '"' + (manageSection === 'b:' + b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseGroupLabel(b.id)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '');
     el.innerHTML =
       '<div class="tool-list">' +
         (isManager() ? toolWrap('sync', 'Cập nhật mã từ bảng giá', 'Lấy giá 3 bậc từ Google Sheet', syncCardHtml) : '') +
@@ -4308,7 +4315,7 @@
         : '<div class="mli-attrs-text">' + esc([priceSummary(p), p.soldOut ? 'Tạm hết' : '', sectionLabel(sectionOf(p)), attrTagsText(p)].filter(Boolean).join(' · ')) + '</div>';
       return '<div class="manage-list-item' + (hidden || isPending ? ' is-hidden' : '') + '">' +
         (p.imageUrl ? '<img data-lightbox="' + esc(p.imageUrl) + '" src="' + esc(p.imageUrl) + '">' : '<div class="pc-thumb placeholder" style="width:44px;height:44px;">–</div>') +
-        '<div class="mli-info"><div class="mli-name">' + esc(p.name) + tagStatus + (imagesOf(p).length > 1 ? ' <span class="mli-multi">' + IMAGES_ICON_SVG + ' ' + imagesOf(p).length + ' ảnh</span>' : '') + (p.onlyBase && bases[p.onlyBase] ? ' <span class="mli-multi">Chỉ riêng ' + esc(bases[p.onlyBase].code) + '</span>' : '') + (isManager() && p.section !== 'other' ? baseListAll().filter(function (b) { return baseImgList(p, b.id).length; }).map(function (b) { return ' <span class="mli-multi">' + esc(b.code) + ': ảnh riêng</span>'; }).join('') : '') + '</div><div class="mli-colors">' + colors.join(', ') + '</div>' + attrsHtml + ownerNote + '</div>' +
+        '<div class="mli-info"><div class="mli-name">' + esc(p.name) + tagStatus + (imagesOf(p).length > 1 ? ' <span class="mli-multi">' + IMAGES_ICON_SVG + ' ' + imagesOf(p).length + ' ảnh</span>' : '') + (p.onlyBase && bases[p.onlyBase] ? ' <span class="mli-multi">Chỉ riêng ' + esc(baseGroupLabel(baseOwnerId({ id: p.onlyBase, shareFrom: bases[p.onlyBase].shareFrom }))) + '</span>' : '') + (isManager() && p.section !== 'other' ? baseListAll().filter(function (b) { return baseImgList(p, b.id).length; }).map(function (b) { return ' <span class="mli-multi">' + esc(b.code) + ': ảnh riêng</span>'; }).join('') : '') + '</div><div class="mli-colors">' + colors.join(', ') + '</div>' + attrsHtml + ownerNote + '</div>' +
         '<div class="mli-actions">' + actions + '</div></div>';
     }).join('');
 
@@ -4993,6 +5000,8 @@
       return '<div class="base-row" data-id="' + esc(b.id) + '">' +
         '<div class="br-head"><b>' + esc(b.code) + '</b><span class="br-sub">in lên ' + esc(baseDisplayName(b)) + '</span>' +
         '<label class="br-hide"><input type="checkbox" class="base-hide" data-id="' + esc(b.id) + '"' + (b.hidden ? ' checked' : '') + '> Ẩn với khách</label></div>' +
+        '<label class="br-hide" style="display:block;margin:2px 0 8px;">Dùng chung bộ hình in với: <select class="base-share" data-id="' + esc(b.id) + '"><option value="">— Không (bộ hình riêng của ' + esc(b.code) + ') —</option>' +
+          baseListAll().filter(function (o) { return o.id !== b.id && !o.shareFrom; }).map(function (o) { return '<option value="' + esc(o.id) + '"' + (b.shareFrom === o.id ? ' selected' : '') + '>' + esc(o.code) + '</option>'; }).join('') + '</select></label>' +
         '<label class="br-hide" style="display:block;margin:2px 0 8px;"><input type="checkbox" class="base-own" data-id="' + esc(b.id) + '"' + (b.ownOnly ? ' checked' : '') + '> Chỉ có hình in riêng (không lấy các hình H của A55)</label>' +
         '<div class="br-fields">' +
           '<label>Tên hiển thị<input type="text" class="base-field" data-id="' + esc(b.id) + '" data-key="name" value="' + esc(b.name || '') + '" placeholder="Áo ' + esc(b.code) + '"></label>' +
@@ -5036,6 +5045,16 @@
         if (!isManager()) return;
         db.ref('bases/' + cb.dataset.id).update({ hidden: cb.checked ? true : null })
           .then(function () { toast(cb.checked ? 'Đã ẩn loại áo này với khách (đơn cũ vẫn giữ).' : 'Khách thấy lại loại áo này.'); });
+      });
+    });
+    root.querySelectorAll('.base-share').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        if (!isManager()) return;
+        var me = bases[sel.dataset.id];
+        var sharedByOthers = baseListAll().some(function (o) { return o.shareFrom === sel.dataset.id; });
+        if (sel.value && sharedByOthers) { toast('Loại áo này đang được loại khác dùng chung hình, không thể đi dùng chung tiếp.'); sel.value = (me && me.shareFrom) || ''; return; }
+        db.ref('bases/' + sel.dataset.id).update({ shareFrom: sel.value || null })
+          .then(function () { toast(sel.value ? 'Đã cho dùng chung bộ hình in với ' + ((bases[sel.value] || {}).code || '') + '.' : 'Loại áo này dùng bộ hình riêng của nó.'); });
       });
     });
     root.querySelectorAll('.base-own').forEach(function (cb) {
@@ -5154,7 +5173,7 @@
       '<div class="field-row"><label>Các màu</label><input type="text" id="editColorsInput" value="' + esc(colors.join(', ')) + '"></div>' +
       (isManager() ? '<div class="field-row"><label>Size khách được chọn — chỉ nhận <b>S, M, L, XL</b> (VD: S 40-45kg · M 45-55kg · L 55-60kg). Để trống = khách không chọn size</label><input type="text" id="editSizeNote" value="' + esc(p.sizeNote || '') + '"></div>' : '') +
       (canManageProducts() && p.section !== 'other' && baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào?</label><select id="editOnlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
-        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (p.onlyBase === b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
+        baseOwnersList().map(function (b) { return '<option value="' + esc(b.id) + '"' + (baseOwnerId({ id: p.onlyBase, shareFrom: (bases[p.onlyBase] || {}).shareFrom }) === b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseGroupLabel(b.id)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
       (isManager() && p.section !== 'other' ? baseListAll().map(function (b) {
         return '<div class="field-row"><label>Ảnh riêng cho ' + esc(baseDisplayName(b)) + ' — mỗi link 1 dòng, <b>để trống = dùng ảnh A55</b></label><textarea id="editBaseImg_' + esc(b.id) + '" class="extra-img-input" rows="2" placeholder="https://...">' + esc(baseImgList(p, b.id).join('\n')) + '</textarea></div>';
       }).join('') : '') +
