@@ -902,7 +902,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · A65 + A67 dùng chung 1 bộ hình in · hình in riêng từng mã · màu theo bảng giá sỉ</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · Danh sách mã theo từng mã in (A65 + A67…) · hình in riêng từng mã · màu theo bảng giá sỉ</div>
     </div>
   </aside>
 
@@ -4805,8 +4805,14 @@
   var codesToolState = { scope: 'a55', only: 'all', onlyVisible: true, fmt: 'codename', sep: 'comma', h00: true };
   function buildCodeList(st) {
     var list = productList().filter(function (p) {
-      if (st.scope === 'a55' && p.section === 'other') return false;
+      if (st.scope === 'a55' && (p.section === 'other' || p.onlyBase)) return false;           // hình chung của A55 (không gồm hình riêng của loại áo khác)
       if (st.scope === 'other' && p.section !== 'other') return false;
+      if (String(st.scope).indexOf('b:') === 0) {                                              // theo từng loại áo (nhóm dùng chung): đúng danh sách khách thấy ở mục đó
+        var ow = st.scope.slice(2), ob = bases[ow];
+        if (!ob || p.section === 'other') return false;
+        var own = p.onlyBase ? baseOwnerId({ id: p.onlyBase, shareFrom: (bases[p.onlyBase] || {}).shareFrom }) : '';
+        if (p.onlyBase ? own !== ow : !!ob.ownOnly) return false;
+      }
       if (st.onlyVisible && (p.hidden || p.status === 'pending_approval')) return false;
       if (st.only === 'noimg' && imagesOf(p).length) return false;
       if (st.only === 'noprice' && (priceOf(p) || tiersOf(p))) return false;
@@ -4845,13 +4851,16 @@
   }
   function codesCardHtml() {
     var st = codesToolState;
-    if (!isManager()) st.scope = 'a55';
+    if (!isManager() && st.scope !== 'a55' && String(st.scope).indexOf('b:') !== 0) st.scope = 'a55';
+    if (String(st.scope).indexOf('b:') === 0 && !bases[st.scope.slice(2)]) st.scope = 'a55';
     var r = buildCodeList(st);
     function opt(v, cur, label) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
     return '<div class="manage-form codes-card"><h2>Danh sách mã</h2>' +
       '<p class="img-hint" style="margin:-4px 0 10px;">Chép ra tất cả các mã kèm tên theo dạng H1_Tên, cách nhau bằng dấu phẩy — dán thẳng vào Zalo, bài đăng hay Excel.</p>' +
       '<div class="codes-controls">' +
-        (isManager() ? '<label>Mục <select id="codesScope">' + opt('a55', st.scope, 'Mẫu in (H…)') + opt('other', st.scope, 'Các mẫu khác') + opt('all', st.scope, 'Tất cả') + '</select></label>' : '') +
+        '<label>Mục <select id="codesScope">' + opt('a55', st.scope, baseOwnersList().length ? 'Mẫu A55 in (hình chung H…)' : 'Mẫu in (H…)') +
+          baseOwnersList().map(function (b) { return opt('b:' + b.id, st.scope, 'Mẫu ' + esc(baseGroupLabel(b.id)) + ' in (hình riêng)'); }).join('') +
+          (isManager() ? opt('other', st.scope, 'Các mẫu khác') + opt('all', st.scope, 'Tất cả') : '') + '</select></label>' +
         '<label>Kiểu <select id="codesFmt">' + opt('codename', st.fmt, 'Mã_Tên (H1_Em Bé Nhảy Dù)') + opt('code', st.fmt, 'Chỉ mã (H1, H2…)') + opt('rawname', st.fmt, 'Tên gốc như đã lưu') + '</select></label>' +
         '<label>Nối bằng <select id="codesSep">' + opt('comma', st.sep, 'Dấu phẩy') + opt('line', st.sep, 'Xuống dòng') + '</select></label>' +
         '<label>Lọc <select id="codesOnly">' + opt('all', st.only, 'Tất cả') + opt('noimg', st.only, 'Mã chưa có ảnh') + opt('noprice', st.only, 'Mã chưa có giá') + '</select></label>' +
