@@ -551,6 +551,10 @@
   #guestCatTiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .cat-tile.auto { background: #fff; }
   #guestCatTiles .cat-tile { height: 150px; }
+  @media (max-width: 640px) {      /* điện thoại: các banner xếp 1 hàng vuốt ngang, không chiếm cả màn hình */
+    #guestCatTiles { display: flex; overflow-x: auto; gap: 10px; scroll-snap-type: x mandatory; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+    #guestCatTiles .cat-tile { flex: 0 0 74%; max-width: 290px; height: 132px; scroll-snap-align: start; }
+  }
   .cat-tile.auto img { height: calc(100% - 44px); filter: none; }
   .cat-tile.auto .cat-cap { background: #2f4a6b; padding: 5px 10px 6px; text-shadow: none; }
   .cat-tile.auto .cat-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -914,7 +918,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · banner A65/A67 cao hơn, dải chữ nhỏ gọn để thấy ảnh · tab A57… hiện đúng ảnh riêng</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 4/12 · điện thoại: banner xếp 1 hàng vuốt ngang cho gọn · A67 lấy ảnh A65</div>
     </div>
   </aside>
 
