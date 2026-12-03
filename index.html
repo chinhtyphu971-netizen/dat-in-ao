@@ -823,6 +823,13 @@
 .sm-card.hl b{color:var(--stitch,#c0392b)}
 .sm-sub{font-size:12.5px;color:var(--ink-soft);margin-bottom:8px}
 .st-view-btn{border:1px solid var(--line,#ddd);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer}
+
+.quick-add{border:1.5px dashed var(--line,#d9d2c3);border-radius:12px;padding:12px;margin:0 0 12px;background:#fffdf7}
+.quick-add .qa-title{font-size:14px;margin-bottom:8px}
+.quick-add textarea{width:100%;box-sizing:border-box;font-size:13px;border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;margin-bottom:8px}
+.quick-add .qa-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.quick-add .qa-row label{flex:1 1 180px;font-size:12px;color:var(--ink-soft)}
+.quick-add .qa-row input{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:7px 8px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -895,7 +902,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · bạn thêm mẫu cũng thêm được hình riêng cho từng mã in · tab riêng từng mã in hình</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · thêm nhiều hình in ngay tại tab từng mã (A57/A65/A67…) · màu theo bảng giá sỉ</div>
     </div>
   </aside>
 
@@ -4141,6 +4148,14 @@
       ? '<div class="uncat-bar"><span>⚠️ Còn <b>' + uncatCount + '</b> mẫu chưa chọn "Loại" — khách bấm lọc sẽ không thấy các mẫu này.</span>' +
         '<button class="btn ghost small" id="toggleUncatBtn">' + (manageOnlyUncat ? 'Hiện tất cả mẫu' : 'Chỉ hiện mẫu chưa phân loại') + '</button></div>'
       : '';
+    var qaBase = manageSection.indexOf('b:') === 0 ? bases[manageSection.slice(2)] : null;
+    var quickAddHtml = manageSection === 'other' ? '' :
+      '<div class="quick-add" id="quickAddBox"><div class="qa-title">➕ Thêm hình in cho <b>' + esc(qaBase ? 'Mẫu ' + qaBase.code + ' in' : 'Mẫu A55 in (dùng chung)') + '</b></div>' +
+      '<textarea id="qaLines" rows="4" placeholder="Mỗi dòng 1 hình: tên hình rồi cách 1 khoảng trắng + link ảnh&#10;VD: K1-Hello Kitty https://anh.com/k1.jpg&#10;K2-Gấu Dâu https://anh.com/k2.jpg"></textarea>' +
+      '<div class="qa-row"><label>Màu (cách nhau dấu phẩy)<input type="text" id="qaColors" value="' + esc(((qaBase && qaBase.colors && qaBase.colors.length) ? qaBase.colors : DEFAULT_COLORS).join(', ')) + '"></label>' +
+      (isManager() ? '<label>Giá (trống = theo loại áo)<input type="text" id="qaPrice" placeholder="VD: 185000"></label>' : '') + '</div>' +
+      '<button class="btn primary" id="qaAddBtn">➕ Thêm các hình này</button>' +
+      (!isManager() ? '<div class="img-hint" style="margin-top:6px;">Hình thêm xong chờ Quản lý duyệt mới hiện cho khách.</div>' : '') + '</div>';
     var pendingList = isManager() ? plist.filter(function (p) { return p.status === 'pending_approval'; }) : [];
     var pendingPanelHtml = '';
     if (pendingList.length) {
@@ -4201,7 +4216,7 @@
       (!isManager() ? '<p class="img-hint" style="margin-top:10px;color:var(--stitch);">💡 Bạn thêm được <b>mẫu in A55</b> (ảnh, tên, màu). Giá và phân loại do Quản lý đặt. Mẫu cần Quản lý duyệt trước khi hiển thị cho khách.</p>' : '') +
       '</div>' +
       pendingPanelHtml +
-      '<div class="manage-form"><h2>Mẫu áo hiện có (' + plist.length + ')</h2>' + manageTabsHtml + uncatBarHtml + '<div id="productListManage"></div></div>';
+      '<div class="manage-form"><h2>Mẫu áo hiện có (' + plist.length + ')</h2>' + manageTabsHtml + uncatBarHtml + quickAddHtml + '<div id="productListManage"></div></div>';
 
     var imgInput = $('imgUrlInput');
     imgInput.addEventListener('input', function () {
@@ -4228,6 +4243,8 @@
         renderManage();
       });
     });
+    var qaBtn = $('qaAddBtn');
+    if (qaBtn) qaBtn.addEventListener('click', function () { quickAddProducts(qaBase ? manageSection.slice(2) : null); });
     if (isManager()) bindBaseCard(el);
     if (isManager()) bindCoversCard(el);
     if (isManager()) bindBellCard(el);
@@ -5247,6 +5264,34 @@
       if (btn) { btn.disabled = false; btn.textContent = 'Thêm mẫu'; }
       toast('Lỗi: ' + e.message);
     });
+  }
+
+  function quickAddProducts(baseId) {
+    if (!canManageProducts()) return;
+    var lines = String(($('qaLines') || {}).value || '').split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) { toast('Chưa có dòng nào. Mỗi dòng: tên hình + khoảng trắng + link ảnh.'); return; }
+    var colors = String(($('qaColors') || {}).value || '').split(',').map(function (x) { return normalizeColorName(x.trim()); }).filter(Boolean);
+    if (!colors.length) colors = DEFAULT_COLORS.slice();
+    var pr = isManager() && $('qaPrice') ? parsePriceInput($('qaPrice').value) : { price: 0 };
+    if (pr.error) { toast(pr.error); return; }
+    var recs = [], bad = [];
+    lines.forEach(function (l, i) {
+      var m = l.match(/^(.*?)\s+(https?:\/\/\S+)\s*$/);
+      if (!m || !m[1].trim()) { bad.push('Dòng ' + (i + 1)); return; }
+      var name = m[1].trim();
+      if (name.length > 25) { bad.push('Dòng ' + (i + 1) + ' (tên quá 25 ký tự)'); return; }
+      var rec = { name: name, imageUrl: m[2], colors: colors, createdAt: Date.now() + i, createdBy: currentUser.id, createdByName: currentUser.name,
+        status: isManager() ? 'approved' : 'pending_approval', section: 'a55' };
+      if (baseId) rec.onlyBase = baseId;
+      if (pr.price > 0) { rec.price = pr.price; if (pr.tiers) rec.tiers = pr.tiers; }
+      recs.push(rec);
+    });
+    if (bad.length) { toast('Chưa thêm được — kiểm tra: ' + bad.slice(0, 3).join(', ') + '. Mỗi dòng cần: tên + khoảng trắng + link ảnh (http...).'); return; }
+    var btn = $('qaAddBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
+    Promise.all(recs.map(function (r) { return db.ref('products').push(r); })).then(function () {
+      toast('Đã thêm ' + recs.length + ' hình' + (isManager() ? '.' : ' — chờ Quản lý duyệt.'));
+      renderManage();
+    }).catch(function (e) { if (btn) { btn.disabled = false; btn.textContent = '➕ Thêm các hình này'; } toast('Lỗi: ' + e.message); });
   }
 
   function deleteProduct(pid) {
