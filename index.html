@@ -906,7 +906,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · banner A65/A67 hiện khi có hình · A67 lấy ảnh A65 · thêm từng hình in 1 lần</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · ô "Mục" của mẫu hiện đúng mã in (A65 + A67…) · A67 lấy ảnh A65</div>
     </div>
   </aside>
 
@@ -1138,8 +1138,11 @@
   function guestSectionLabel(key) { var x = SECTIONS.filter(function (y) { return y.key === key; })[0] || SECTIONS[0]; return x.guestLabel || x.label; }
   function sectionLabel(key) { return (SECTIONS.filter(function (x) { return x.key === key; })[0] || SECTIONS[0]).label; }
   function sectionSelectHtml(p) {
+    var cur = (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + baseOwnerId({ id: p.onlyBase, shareFrom: bases[p.onlyBase].shareFrom }) : sectionOf(p);
+    var opts = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseOwnersList().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + baseGroupLabel(b.id) + ' in' }; }))
+      .concat(SECTIONS.filter(function (x) { return x.key !== 'a55'; }).map(function (x) { return { key: x.key, label: x.label }; }));
     return '<select class="mli-attr-select" data-pid="' + esc(p.id) + '" data-key="section" title="Mục">' +
-      SECTIONS.map(function (x) { return '<option value="' + x.key + '"' + (sectionOf(p) === x.key ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>';
+      opts.map(function (x) { return '<option value="' + esc(x.key) + '"' + (cur === x.key ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>';
   }
   // ---- Mã mẫu ở đầu tên: "H12-..." / "A1 - ..." / "Q3_..." -> {prefix:'H', num:12}. Dùng để xếp thứ tự và tìm theo mã. ----
   function codeOf(name) {
@@ -4355,9 +4358,13 @@
         var pid = sel.dataset.pid;
         if (!isManager()) { toast('Chỉ Quản lý được đổi phân loại, mục và tình trạng.'); return; }
         if (!products[pid] || !canEditProduct(products[pid])) { toast('Bạn không có quyền sửa mẫu này.'); return; }
-        var upd = {}; upd[sel.dataset.key] = sel.dataset.key === 'soldOut' ? (sel.value === '1' ? true : null) : (sel.value || null);     // null = xoá lựa chọn
+        var upd = {};
+        if (sel.dataset.key === 'section') {      // Mục gộp: Mẫu A55 in / Mẫu A65 + A67 in / Các mẫu khác
+          var isB = sel.value.indexOf('b:') === 0;
+          upd.section = isB ? 'a55' : (sel.value || 'a55'); upd.onlyBase = isB ? sel.value.slice(2) : null;
+        } else upd[sel.dataset.key] = sel.dataset.key === 'soldOut' ? (sel.value === '1' ? true : null) : (sel.value || null);     // null = xoá lựa chọn
         db.ref('products/' + pid).update(upd)
-          .then(function () { toast(sel.dataset.key === 'section' ? 'Đã chuyển sang mục "' + sectionLabel(sel.value) + '".' : (sel.dataset.key === 'soldOut' ? (sel.value === '1' ? 'Đã đánh dấu "Tạm hết".' : 'Đã đánh dấu còn hàng.') : 'Đã lưu phân loại.')); })
+          .then(function () { toast(sel.dataset.key === 'section' ? 'Đã chuyển sang mục "' + (sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sectionLabel(sel.value)) + '".' : (sel.dataset.key === 'soldOut' ? (sel.value === '1' ? 'Đã đánh dấu "Tạm hết".' : 'Đã đánh dấu còn hàng.') : 'Đã lưu phân loại.')); })
           .catch(function (e) { toast('Lỗi: ' + e.message); });
       });
     });
