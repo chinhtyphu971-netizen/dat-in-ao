@@ -895,7 +895,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · có tab riêng cho từng mã in hình ở Quản lý mẫu · màu theo bảng giá sỉ</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 3/12 · bạn thêm mẫu cũng thêm được hình riêng cho từng mã in · tab riêng từng mã in hình</div>
     </div>
   </aside>
 
@@ -4125,16 +4125,16 @@
     // Xếp theo số H giảm dần (H31 ... H3, H2, H1 nằm dưới cùng); mẫu không có số H nằm trên cùng, mới thêm nằm trên.
     var plist = productList().filter(function (p) { return isManager() || p.section !== 'other'; })    // Người thêm mẫu chỉ làm việc với mẫu A55
       .sort(function (a, b) { return compareByCodeDesc(a, b) || ((b.createdAt || 0) - (a.createdAt || 0)); });
-    if (!isManager()) manageSection = 'a55';
+    if (!isManager() && manageSection === 'other') manageSection = 'a55';
     function manageKeyOf(p) { return (sectionOf(p) === 'a55' && p.onlyBase && bases[p.onlyBase]) ? 'b:' + p.onlyBase : sectionOf(p); }
-    var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseListAll().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + b.code + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }]);
+    var manageTabs = [{ key: 'a55', label: SECTIONS[0].label }].concat(baseListAll().map(function (b) { return { key: 'b:' + b.id, label: 'Mẫu ' + b.code + ' in' }; })).concat([{ key: 'other', label: (SECTIONS.filter(function (x) { return x.key === 'other'; })[0] || {}).label || 'Các mẫu khác' }].filter(function (t) { return isManager() || t.key !== 'other'; }));
     if (!manageTabs.some(function (t) { return t.key === manageSection; })) manageSection = 'a55';
     var secCounts = {};
     plist.forEach(function (p) { var k = manageKeyOf(p); secCounts[k] = (secCounts[k] || 0) + 1; });
     var sectionList = plist.filter(function (p) { return manageKeyOf(p) === manageSection; });
     var uncatCount = sectionList.filter(function (p) { return !p.category; }).length;
     var shownList = manageOnlyUncat ? sectionList.filter(function (p) { return !p.category; }) : sectionList;
-    var manageTabsHtml = !isManager() ? '' : '<div class="gs-tabs" id="manageSectionTabs">' + manageTabs.map(function (x) {
+    var manageTabsHtml = !canManageProducts() ? '' : '<div class="gs-tabs" id="manageSectionTabs">' + manageTabs.map(function (x) {
       return '<button class="gs-tab' + (manageSection === x.key ? ' active' : '') + '" data-sec="' + esc(x.key) + '">' + esc(x.label) + '<span class="gs-count">' + (secCounts[x.key] || 0) + '</span></button>';
     }).join('') + '</div>';
     var uncatBarHtml = (isManager() && (uncatCount > 0 || manageOnlyUncat))
@@ -4165,6 +4165,8 @@
       '<button class="btn primary" id="bulkImgBtn">🖼️ Dán link ảnh hàng loạt</button></div>';
     // 3 công cụ ít dùng được thu gọn thành 1 dòng mỏng, bấm vào mới mở ra
     var baseSummary = baseListAll().length ? 'A55 + ' + baseListAll().map(function (b) { return esc(b.code); }).join(' + ') : 'Chỉ có A55';
+    var onlyBaseHtml = (baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào? (chỉ áp dụng khi mục là "Mẫu A55 in")</label><select id="attr_onlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
+        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (manageSection === 'b:' + b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '');
     el.innerHTML =
       '<div class="tool-list">' +
         (isManager() ? toolWrap('sync', 'Cập nhật mã từ bảng giá', 'Lấy giá 3 bậc từ Google Sheet', syncCardHtml) : '') +
@@ -4186,8 +4188,7 @@
       '<div class="field-row"><label>Ảnh thêm — không bắt buộc, <b>mỗi link 1 dòng</b> (khách xem được nhiều ảnh)</label><textarea id="extraImagesInput" class="extra-img-input" rows="3" placeholder="https://...&#10;https://..."></textarea></div>' +
       (isManager() ? (
       '<div class="field-row"><label>Giá bán (đ/áo): 1 giá, hoặc 3 giá sỉ bậc 10 / 100 / 1000 áo cách nhau dấu / — để trống nếu chưa có giá</label><input type="text" id="priceInput" placeholder="VD: 185000 hoặc 22000/21000/19000"></div>' +
-      (baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào? (chỉ áp dụng khi mục là "Mẫu A55 in")</label><select id="attr_onlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
-        baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (manageSection === 'b:' + b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
+      onlyBaseHtml +
       '<div class="field-row"><label>Thuộc mục (khách chuyển qua lại bằng tab)</label><select id="attr_section" class="attr-select">' +
         SECTIONS.map(function (x) { return '<option value="' + x.key + '"' + (x.key === (manageSection.indexOf('b:') === 0 ? 'a55' : manageSection) ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></div>' +
       '<div class="attr-select-row">' + PRODUCT_ATTRS.map(function (a) {
@@ -4195,6 +4196,7 @@
           a.options.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</select></div>';
       }).join('') + '</div>'
       ) : '') +
+      (!isManager() ? onlyBaseHtml : '') +
       '<button class="btn primary" id="addProductBtn">Thêm mẫu</button>' +
       (!isManager() ? '<p class="img-hint" style="margin-top:10px;color:var(--stitch);">💡 Bạn thêm được <b>mẫu in A55</b> (ảnh, tên, màu). Giá và phân loại do Quản lý đặt. Mẫu cần Quản lý duyệt trước khi hiển thị cho khách.</p>' : '') +
       '</div>' +
@@ -5134,7 +5136,7 @@
       '</div>' +
       '<div class="field-row"><label>Các màu</label><input type="text" id="editColorsInput" value="' + esc(colors.join(', ')) + '"></div>' +
       (isManager() ? '<div class="field-row"><label>Size khách được chọn — chỉ nhận <b>S, M, L, XL</b> (VD: S 40-45kg · M 45-55kg · L 55-60kg). Để trống = khách không chọn size</label><input type="text" id="editSizeNote" value="' + esc(p.sizeNote || '') + '"></div>' : '') +
-      (isManager() && p.section !== 'other' && baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào?</label><select id="editOnlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
+      (canManageProducts() && p.section !== 'other' && baseListAll().length ? '<div class="field-row"><label>Hình in này dùng cho loại áo nào?</label><select id="editOnlyBase" class="attr-select"><option value="">Dùng chung cho mọi loại áo (A55 + các loại khác)</option>' +
         baseListAll().map(function (b) { return '<option value="' + esc(b.id) + '"' + (p.onlyBase === b.id ? ' selected' : '') + '>Chỉ riêng ' + esc(baseDisplayName(b)) + ' (hình khác A55)</option>'; }).join('') + '</select></div>' : '') +
       (isManager() && p.section !== 'other' ? baseListAll().map(function (b) {
         return '<div class="field-row"><label>Ảnh riêng cho ' + esc(baseDisplayName(b)) + ' — mỗi link 1 dòng, <b>để trống = dùng ảnh A55</b></label><textarea id="editBaseImg_' + esc(b.id) + '" class="extra-img-input" rows="2" placeholder="https://...">' + esc(baseImgList(p, b.id).join('\n')) + '</textarea></div>';
@@ -5167,7 +5169,7 @@
     var extrasEdit = exEdit.links.filter(function (u) { return u !== imageUrl; });
     var upd = { name: name, imageUrl: imageUrl, colors: colors, images: extrasEdit.length ? extrasEdit : null };
     if (isManager() && $('editSizeNote')) upd.sizeNote = $('editSizeNote').value.trim() || null;
-    if (isManager() && $('editOnlyBase')) upd.onlyBase = $('editOnlyBase').value || null;
+    if ($('editOnlyBase')) upd.onlyBase = $('editOnlyBase').value || null;
     if (isManager() && products[pid].section !== 'other') {
       var badBase = false;
       baseListAll().forEach(function (b) {
@@ -5231,6 +5233,7 @@
       if (pr.price > 0) { newProduct.price = pr.price; if (pr.tiers) newProduct.tiers = pr.tiers; }
     } else {
       newProduct.section = 'a55';     // Người thêm mẫu chỉ được thêm mẫu A55, không đặt giá/phân loại
+      var obSel2 = $('attr_onlyBase'); if (obSel2 && obSel2.value) newProduct.onlyBase = obSel2.value;
     }
     db.ref('products').push(newProduct).then(function () {
       manageSection = (newProduct.section === 'a55' && newProduct.onlyBase) ? 'b:' + newProduct.onlyBase : newProduct.section;      // chuyển sang tab của mẫu vừa thêm để anh thấy ngay
