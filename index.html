@@ -547,6 +547,7 @@
   .cat-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .cat-noimg { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink-soft); background: var(--paper); }
   .cat-cap { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(33,31,26,.84) 0%, rgba(33,31,26,.58) 55%, rgba(33,31,26,0) 100%); color: #fff; padding: 26px 10px 7px; display: flex; flex-direction: column; gap: 1px; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+  .tool-wrap[data-tool="addfull"] { margin-bottom: 14px; }
   .cat-kick { font-size: 11px; opacity: .85; }
   #guestCatTiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .cat-tile.auto { background: #fff; }
@@ -918,7 +919,7 @@
       <span class="role-chip" id="whoRole"></span>
       <button class="sound-sidebar-toggle" id="soundToggleSidebarBtn">🔔 Chuông: Đang bật</button>
       <button id="logoutBtn">Đổi tài khoản</button>
-      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 4/12 · điện thoại: banner xếp 1 hàng vuốt ngang cho gọn · A67 lấy ảnh A65</div>
+      <div class="app-version" id="appVersion" title="Phiên bản đang chạy trên máy này">Bản 4/12 · Quản lý mẫu gọn hơn (form thêm đầy đủ thu gọn) · điện thoại: banner vuốt ngang</div>
     </div>
   </aside>
 
@@ -4244,6 +4245,7 @@
         (isManager() ? toolWrap('covers', 'Cài đặt trang khách', 'Ảnh bìa, đơn tối thiểu, thứ tự mã', coversCardHtml()) : '') +
         (isManager() ? toolWrap('bell', 'Chuông báo đơn', notifySoundCfg && notifySoundCfg.data ? 'Đang dùng: ' + esc(notifySoundCfg.name || 'chuông') : 'Chuông mặc định', bellCardHtml()) : '') +
       '</div>' +
+      '<div class="tool-wrap' + (manageToolOpen.addfull ? ' is-open' : '') + '" data-tool="addfull"><div class="tool-bar" role="button" tabindex="0" aria-expanded="' + (manageToolOpen.addfull ? 'true' : 'false') + '"><span class="tool-label">Thêm mẫu áo mới (đầy đủ)</span><span class="tool-sum">Ảnh thêm, giá bậc, phân loại…</span><span class="tool-chev">▸</span></div><div class="tool-content">' +
       '<div class="manage-form"><h2>Thêm mẫu áo mới</h2>' +
       '<div class="product-form-layout">' +
         '<div class="img-preview-side" id="newImgPreviewBox"><div class="pv-placeholder">🖼️ Xem trước ảnh</div></div>' +
@@ -4267,7 +4269,7 @@
       (!isManager() ? onlyBaseHtml : '') +
       '<button class="btn primary" id="addProductBtn">Thêm mẫu</button>' +
       (!isManager() ? '<p class="img-hint" style="margin-top:10px;color:var(--stitch);">💡 Bạn thêm được <b>mẫu in A55</b> (ảnh, tên, màu). Giá và phân loại do Quản lý đặt. Mẫu cần Quản lý duyệt trước khi hiển thị cho khách.</p>' : '') +
-      '</div>' +
+      '</div></div></div>' +
       pendingPanelHtml +
       '<div class="manage-form"><h2>Mẫu áo hiện có (' + plist.length + ')</h2>' + manageTabsHtml + uncatBarHtml + quickAddHtml + '<div id="productListManage"></div></div>';
 
